@@ -89,11 +89,10 @@ Flags on every row: `-m models/inkling2-26b-flashpin-1p-hot40-q2k-i8mm.gguf` (or
 
 ### 2. Quality on the Published Unpacked GGUF (`N=80` Deterministic Subset + `N=236` Baseline)
 
-All benchmarks use deterministic public code-scored datasets ([`eval/suite_spec.json`](eval/suite_spec.json); coding and obscure trivia excluded). Because the 80-item dev suite has small per-task counts (`15` GSM8K-Hard, `10` MATH-500, `10` Logic, `10` GPQA Diamond, `20` BFCL, `15` IFEval), exact fractions are reported alongside percentages and **per-example predictions (`*_replies.jsonl`) + aggregate JSONs are committed in [`eval/results/quality_80item/`](eval/results/quality_80item/)**. *(Note: the full 3-pass `K=8` reference row only has matched per-task scores for `GSM8K`, `BFCL`, and `IFEval`; do not divide different composite denominators across rows.)*
+All benchmarks use deterministic public code-scored datasets ([`eval/suite_spec.json`](eval/suite_spec.json); coding and obscure trivia excluded). Because the 80-item dev suite has small per-task counts (`15` GSM8K-Hard, `10` MATH-500, `10` Logic, `10` GPQA Diamond, `20` BFCL, `15` IFEval), exact fractions are reported alongside percentages and **per-example predictions (`*_replies.jsonl`) + aggregate JSONs are committed in [`eval/results/quality_80item/`](eval/results/quality_80item/)**. *(No full-precision 3-pass `K=8` reference has been measured for this model; an earlier revision of this table listed one in error.)*
 
 | Routing Mode (`prepack=0` GGUF, `128/128` Experts) | Think Cap / Effort | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | 6-Task Mean (`N=80`) | Avg Think | Cache Hit (`3000 MB`) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| *Ref: Full 3-pass `K=8` BF16/MLX (53 GB, Mac)* | *ref* | `95.0%` | — | — | — | `100.0%` | `70.0%` | *— (diff. denom.)* | — | — |
 | *Ref: 1-pass `K=4` `stage2-v1 + run3` (`N=236`)* | *uncapped* | `83.3%` *(25/30)* | `60.0%` *(18/30)* | `20.0%` *(6/30)* | `16.7%` *(5/30)* | `85.5%` *(65/76)* | `52.5%` *(21/40)* | — | `~650` | `~85–90%` |
 | [`c000_sc320`](eval/results/quality_80item/c000_sc320.json) ([`replies`](eval/results/quality_80item/c000_sc320_replies.jsonl)) (`CECAR=0`) | `cap=320`, `e=0.2` | `60.0%` *(9/15)* | `30.0%` *(3/10)* | `10.0%` *(1/10)* | `10.0%` *(1/10)* | **`80.0%`** *(16/20)* | **`66.7%`** *(10/15)* | **`59.3%`** | `245` | `75.3%` |
 | [`opt95_e045`](eval/results/quality_80item/opt95_e045.json) ([`replies`](eval/results/quality_80item/opt95_e045_replies.jsonl)) (`OPT λ=0.95`, `v35a` route) | uncapped, `e=0.45` | **`73.3%`** *(11/15)* | `30.0%` *(3/10)* | `20.0%` *(2/10)* | `20.0%` *(2/10)* | **`75.0%`** *(15/20)* | `46.7%` *(7/15)* | **`53.9%`** | `761` | `90.6%` |
@@ -105,7 +104,7 @@ All benchmarks use deterministic public code-scored datasets ([`eval/suite_spec.
 
 - **Honest Quality Assessment & Limitations:**
   - **Quality remains the biggest technical gap.** Moving from 3 loop passes (`K=8`, 53 GB BF16) to 1 pass (`K=4`, 9.39 GiB mixed `Q2_K`/`Q4_0`) leaves multi-step **`Logic` (`10–20%`, `N=10`)**, **`GPQA` (`0–30%`, `N=10`)**, and **`MATH-500` (`30–40%`, `N=10`)** weak and high-variance due to the small `N=10` subsets.
-  - **Where quality holds up best (matched per-task):** `GSM8K-Hard` (`73.3–80.0%` vs `95%` 3p ref / `83.3%` 1p `N=30`), `BFCL` (`80.0%` at `CECAR=0` vs `100%` 3p ref / `85.5%` 1p `N=76`), and `IFEval` (`60.0–66.7%` vs `70%` 3p ref / `52.5%` 1p `N=40`).
+  - **Where quality holds up best (matched per-task):** `GSM8K-Hard` (`73.3–80.0%`; `83.3%` on the 1p `N=30` baseline), `BFCL` (`80.0%` at `CECAR=0`; `85.5%` on the 1p `N=76` baseline), and `IFEval` (`60.0–66.7%`; `52.5%` on the 1p `N=40` baseline).
   - **`CECAR` vs `BFCL` tradeoff:** Enabling `OPT λ=0.95` or `CECAR=0.35` cuts flash misses `~3×` (enabling `21–23.4 tok/s` on iPhone 15 Pro), but drops `BFCL` from `80% → 60–75%`. On short tool-calling turns (`20–50` output tokens), disabling `CECAR` recovers `80%` `BFCL` for `< 0.5 s` extra latency.
   - **Scoring reproducibility:** Our internal scoring wrapper is not mirrored in this repo, so we publish [`eval/suite_spec.json`](eval/suite_spec.json), the aggregate JSONs, and all **480 raw per-example predictions (`*_replies.jsonl`)** with item IDs so third parties can inspect or re-score every output directly.
 

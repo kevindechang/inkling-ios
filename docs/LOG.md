@@ -54,7 +54,7 @@ Complete, transparent chronological record of every experiment, measured number,
   - **Phone A/B (`P37`, `-t 2`, 450 tok):** Known-route paired-`down` overlap dropped median **`119–124 → 72–73 ms` (`-40%`)**, mean `135–172 → 76–77 ms`, CPU `-33%` (`196–208 → 133–135 ms`), ending `fair` instead of `serious`. **Adopted.** `LRU2` and `COALESCE` were neutral at decode.
   - Confirmed `-t 2` matches `-t 4` in sustained speed at half the CPU heat (`135` vs `279 ms`).
 - **LookAtMyQuant 3.9 GB MLX replication (`B11`):**
-  - Full shape (3p K8, Mac M4 Pro MLX): `27–29 tok/s`, `0.650` composite (`GSM8K 95%`, `BFCL 100%`, `IFEval 70%`).
+  - Full shape (3p K8, Mac M4 Pro MLX): `27–29 tok/s`, `0.650` AnjoBench composite on 100 items (areas: reasoning `0.95`, tools `1.00`, instruction `0.70`). These are scores of the LookAtMyQuant 3.9 GB build of Inkling 2 Mini on our internal bench, not GSM8K / BFCL / IFEval, and not a full-precision reference for this repo's model.
   - Cut shapes on Mac MLX: `1p K8 = 57 tok/s` (degraded/loops; est. ~14 tok/s on A17 Pro GPU), `1p K4 = 23 tok/s` (slower — kernel hardcoded for 8 experts).
   - **Verdict:** Do not port their MLX runtime; **adopt their KL-guided quantization allocation method** over `llama.cpp`'s native ARM CPU formats.
 - **Naive dense-Q4 requant (`B10`):** Requantizing 68 `Q8_0` attention tensors to `Q4_K` without imatrix or LoRA recalibration cost `-0.077` (`IFEval 75% → 60%`). Motivated principled KL-guided allocation.
