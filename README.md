@@ -1,6 +1,6 @@
 # inkling-ios: 26B MoE on-device LLM for iPhone (llama.cpp, GGUF, CPU only)
 
-A 32s airplane-mode demo (3-turn chat, 19.7 tok/s average, 4.2 GB RAM, CPU only) is in [this X post](YOUR_X_POST_URL) and is not in the repo yet.
+A 32s airplane-mode demo (3-turn chat, 19.7 tok/s average, 4.2 GB RAM, CPU only) is in [this X post](https://x.com/kev1nchang/status/2127389645881405585) and is not in the repo yet.
 
 A 26.4B-parameter MoE (128 experts/layer, 24 blocks), a 1-pass top-4 distill of [`thinkingmachines/TML-d24-varloop-research`](https://huggingface.co/thinkingmachines/TML-d24-varloop-research) (Apache-2.0), running fully on an iPhone 15 Pro with patched llama.cpp. CPU only, Metal off. Hot experts stay pinned in RAM. Cold experts stream from flash. Not Inkling 2 Mini.
 
