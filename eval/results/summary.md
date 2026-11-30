@@ -13,7 +13,7 @@ Coding (`HumanEval`, `SWEBench`) and obscure trivia (`SimpleQA`, `SuperGPQA`, `H
 
 ## 1. Public Quality Scoreboard & Cache-Hit Pareto Frontier
 
-### 1a. Deterministic 80-Item Suite (`prepack=0` GGUF, `128/128` Experts)
+### 1a. Deterministic 80-Item Suite — v1 GGUF (`prepack=0`, `128/128` Experts)
 
 Subset: 15 `GSM8K-Hard`, 10 `MATH-500`, 10 `Logic`, 10 `GPQA Diamond`, 20 `BFCL`, 15 `IFEval` (`N=80`). Aggregate JSONs and all **480 raw per-example predictions (`*_replies.jsonl`)** are committed in [`quality_80item/`](quality_80item/). Cache hit is each run's `[mmid]` tail at `3000 MB` budget / `PIN=32`. `OPT` arms use `cecar_bonus=1.0` with the 24-layer sensitivity schedule; `c000` and `fmrd_v2` use `cecar_bonus=0`.
 
@@ -28,7 +28,7 @@ Subset: 15 `GSM8K-Hard`, 10 `MATH-500`, 10 `Logic`, 10 `GPQA Diamond`, 20 `BFCL`
 
 ### 1a-v2. v2 GGUF (`9b6b87fd...bc351`) — Same 80 Items, Effort `0.45`
 
-v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)). These rows run on the v2 file, so do **not** compare them with the v1 iPhone rows in §2. v2 has not been measured on the iPhone yet.
+v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)). These quality rows were measured on a Mac (M4 Pro, CPU-only), on the v2 file, so do **not** compare them with the v1 iPhone speed rows in §2. **v2 iPhone speed is measured:** see [`iphone15pro_v36_v2/`](iphone15pro_v36_v2/) and [`docs/benchmarks.md`](../../docs/benchmarks.md) (median 22.46 tok/s on the v35d route). The full 236-item suite has not been run on v2.
 
 | Arm (JSON / Predictions) | Route (cache / pin) | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Reas | Mean | Avg Think (`all / reas`) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -36,6 +36,8 @@ v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)).
 | [`v2_opt95_e045`](quality_80item/v2_opt95_e045.json) ([`replies`](quality_80item/v2_opt95_e045_replies.jsonl)) | `OPT λ=0.95` (2700 / 36) | `73.3%` (11/15) | `40.0%` (4/10) | `40.0%` (4/10) | `10.0%` (1/10) | `55.0%` (11/20) | `66.7%` (10/15) | `44.4%` | `55.4%` | 708 / 786 |
 
 ### 1b. Larger Baselines, Reference Models & Stage 3 WSD-40 Ablation
+
+The rows below are earlier checkpoints and external references, not the published v2 80-item scores. A previous `S2V1-Run3-Merged` (`CECAR=0.35`) row was removed because it used mixed denominators (Logic 1/15, GPQA 4/15, BFCL 21/30, IFEval 11/20) that do not match the 80-item suite.
 
 | Model / Configuration | Experts (RAM / Total) | Cache Hit Rate (`2750 MB`, `PIN=40`) | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Avg Think |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -46,7 +48,6 @@ v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)).
 | `stage2-v1 + run3` LoRA *(1p K4 baseline, 236 items)* | `128 / 128` | `~85–90%` | **`83.3%`** *(25/30)* | **`60.0%`** *(18/30)* | `20.0%` *(6/30)* | `16.7%` *(5/30)* | **`85.5%`** *(65/76)* | `52.5%` *(21/40)* | `~600–700` |
 | `stage2-v1 + run3` + `CECAR=0.20` | `128 / 128` | `95.50%` | `100.0%` *(10/10)* | — | — | — | — | — | `521` |
 | `stage2-v1 + run3` + `CECAR=0.35` *(uncapped)* | `128 / 128` | `95.24%` | `80.0%` *(8/10)* | `40.0%` *(4/10)* | — | — | — | — | `480–798` |
-| `S2V1-Run3-Merged` (`PIN=40`, `CECAR=0.35`, `cap=384`) | `40` pinned / `128` | `95.3–96.5%` (`7.1–9.7` miss/t) | `73.3%` *(11/15)* | `30.0%` *(3/10)* | `6.7%` *(1/15)* | `26.7%` *(4/15)* | `70.0%` *(21/30)* | `55.0%` *(11/20)* | `351–381` |
 | `S2V1-Run3-Merged` (`PIN=40`, `CECAR=0.42`, `cap=384`) | `40` pinned / `128` | `97.36%` (`5.30` miss/t) | `53.3%` *(8/15)* | `20.0%` *(2/10)* | — | — | `70.0%` *(14/20)* | `40.0%` *(8/20)* | `366–370` |
 | `Stage 3 WSD-40` (550 steps, pure trained router, NO `CECAR`) | `40` pinned / `128` | **`99.57–99.64%`** (`0.71–0.85` miss/t) | `36.7%` *(11/30)* | `0.0%` *(0/11)* | `6.7%` *(1/15)* | `26.7%` *(4/15)* | `30.0%` *(9/30)* | `20.0%` *(4/20)* | `209–525` |
 | `Stage 3 e56-smoke2` (103 steps, hard pruned) | `56 / 56` | `~99.5%` | `13.3%` *(2/15)* | `0.0%` *(0/10)* | — | — | `25.0%` *(5/20)* | — | `305–440` |

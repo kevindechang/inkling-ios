@@ -8,4 +8,4 @@ Common flags: `gen -m models/inkling2-26b-flashpin-v2-1p-hot40-q2k-i8mm.gguf -ng
 - `v36d1`–`v36d3`, `v36m1`–`v36m3`, `v36L`: `v35d` env: `{"INKLING_ALLOW_ONE_PASS":"1","INKLING_GREEDY_SKIP_SOFTCAP":"1","GGML_SITU_FAST":"accel","GGML_MMID_CACHE_MB":"2950","GGML_MMID_PIN_N":"40","GGML_MMID_OVERLAP":"1","GGML_MMID_REPACK":"1","GGML_MMID_LRU":"1","GGML_MMID_IO_THREADS":"4","GGML_MMID_STATS":"1","GGML_MMID_CECAR_PREFILL":"1","GGML_MMID_CECAR_BONUS":"0.35","LLAMA_LM_HEAD_SHORTLIST":"off"}`.
 - Prompts: `p_math.txt` / `v34_mix.txt` in [`../iphone15pro_v35/prompts/`](../iphone15pro_v35/prompts/).
 
-Per-run numbers are in the root README, section "v2 on iPhone 15 Pro (`v36`)".
+Per-run numbers are in [`docs/benchmarks.md`](../../../docs/benchmarks.md), section "v2 on iPhone 15 Pro (`v36`)". The short headline is in the root [`README.md`](../../../README.md).
