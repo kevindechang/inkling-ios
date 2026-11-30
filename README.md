@@ -8,7 +8,7 @@ A 26.4B-parameter MoE (128 experts/layer, 24 blocks), a 1-pass top-4 distill of 
 
 [Weights](https://huggingface.co/kevinexus/Inkling-2-FlashPin-26B-GGUF) · [Benchmarks](docs/benchmarks.md) · [Docs](docs/)
 
-**Published v2 math bench** (iPhone 15 Pro, unplugged, `v35d` env): median **22.46 tok/s** decode (3 runs, 20.79-22.83) on a 200-token prompt; mixed prompts median **20.86** (20.64-23.03). Warm first token about **0.7s**. Peak RAM **4,315 MB**. Raw logs: [`eval/results/iphone15pro_v36_v2/`](eval/results/iphone15pro_v36_v2/).
+**Published v2 math bench** (iPhone 15 Pro, unplugged, `v35d` env): median **22.46 tok/s** decode (3 runs, 20.79-22.83) on a 66-token `p_math` prompt with 200 generated tokens; mixed prompts (127-token `v34_mix`, 200 generated tokens) median **20.86** (20.64-23.03). Warm prefill + first logit about **0.7s** (40-token warm second turn, not end-to-end TTFT). Peak RAM **4,315 MB**. Raw logs: [`eval/results/iphone15pro_v36_v2/`](eval/results/iphone15pro_v36_v2/).
 
 **Quality** (v2, 80-item suite, Mac M4 Pro, CPU-only, not the phone): tool calling (BFCL) is 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route. No full-precision 3-pass reference has been measured for this model. Fine at short factual and code questions, weak at creative writing. A speed demo, not a full assistant yet. The 22.46 tok/s figure is the v35d route on the iPhone. The BFCL scores are the 80-item suite on a Mac, on two other routes. There is no published 80-item score for the exact v35d config.
 
@@ -23,19 +23,20 @@ Both GGUFs live at [`kevinexus/Inkling-2-FlashPin-26B-GGUF`](https://huggingface
 
 iPhone 15 Pro speed for **v2** is measured (v36 logs linked above). Quality numbers in the table below were measured on a Mac (M4 Pro, CPU-only). The full 236-item suite has not been run on v2. `prepack=1` has not been run on v2.
 
-| Model / arm | Route (cache / pin) | GSM8K-Hard | MATH-500 | Logic | GPQA | Reas (45) | BFCL | IFEval | Mean |
+| Model / arm | Route (cache / pin) | GSM8K-Hard | MATH-500 | Logic | GPQA | Reas (45) | BFCL | IFEval | 3-category mean |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | v1 [`opt95_e045`](eval/results/quality_80item/opt95_e045.json) | OPT λ=0.95 (3000 / 32) | 11/15 | 3/10 | 2/10 | 2/10 | 18/45 (40.0%) | 15/20 | 7/15 | 53.9% |
 | v2 [`v2_c000_e045`](eval/results/quality_80item/v2_c000_e045.json) | CECAR=0 (2950 / 40) | 12/15 | 4/10 | 5/10 | 2/10 | 23/45 (51.1%) | 13/20 | 8/15 | 56.5% |
 | v2 [`v2_opt95_e045`](eval/results/quality_80item/v2_opt95_e045.json) | OPT λ=0.95 (2700 / 36, `v35a` route) | 11/15 | 4/10 | 4/10 | 1/10 | 20/45 (44.4%) | 11/20 | 10/15 | 55.4% |
 
-MATH-500, Logic and GPQA are 10 items each. Raw predictions: [`eval/results/quality_80item/`](eval/results/quality_80item/). Full v2 iPhone `v36` rows, the v1 `v35` speed table, KV / vocab / thermal notes, and the targets board: [docs/benchmarks.md](docs/benchmarks.md).
+**3-category mean** is the unweighted average of three category scores: reasoning (`Reas`, items correct / 45 across GSM8K-Hard 15 + MATH-500 10 + Logic 10 + GPQA 10), tool calling (BFCL, /20), and instruction following (IFEval, /15). It is not the unweighted mean of the six per-task percentages, and not items-correct / 80. Example: v2 CECAR-off is (51.1 + 65.0 + 53.3) / 3 = 56.47%, reported as 56.5%. MATH-500, Logic and GPQA are 10 items each. Raw predictions: [`eval/results/quality_80item/`](eval/results/quality_80item/). Full v2 iPhone `v36` rows, the v1 `v35` speed table, KV / vocab / thermal notes, and the targets board: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Known limits
 
 - No full-precision 3-pass reference has been measured for this model.
 - Published quality is an 80-item suite, run on a Mac, not on the phone. MATH, Logic and GPQA are 10 items each.
 - The 22.46 tok/s median is the v35d route on the iPhone. The 13/20 and 11/20 BFCL scores are different routes on a Mac. There is no published 80-item score for the exact v35d config.
+- 10-minute continuous generation has not been measured. The longest published v2 decode is 285 tokens (19.26 tok/s, about 15 s of decode) in [`v36L`](eval/results/iphone15pro_v36_v2/v36L_v2_v35d_p_math_n1000_eos285.log); the longest published v1 decode is 400 tokens (18.36 tok/s, about 22 s) in the `v35f_mix` log.
 - Speed at a filled 8K context is not measured. Every published v2 phone run allocates `-c 8192` with Q8 KV (those runs fit; peak about 4.3 GB), but the prompts were 66-127 tokens. A run pointed at 1,000 tokens ended at EOG after 285, at 19.26 tok/s, so that is not a sustained 1k-token figure either.
 - This is not an App Store app. `ios/` is a CLI systems benchmark harness. Building and sideloading on a physical iPhone needs Xcode, a paid Apple Developer profile, the `com.apple.developer.kernel.increased-memory-limit` entitlement, and the patched llama.cpp in this repo (against `llama.cpp @ 8a97fa98` / `b12628`). Stock llama.cpp will not run this path.
 - The on-screen demo UI in the 32s clip is [PR #2](https://github.com/kevindechang/inkling-ios/pull/2), which is not merged yet.

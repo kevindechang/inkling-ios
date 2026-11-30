@@ -2,7 +2,7 @@
 
 Dense tables, route configs, KV / vocab / thermal notes, and raw-log links. The short landing page is [`README.md`](../README.md).
 
-**Headline (v2, iPhone 15 Pro, unplugged, `v35d` env):** median **22.46 tok/s** decode (3 runs, 20.79-22.83) on a 200-token `p_math` prompt; mixed prompts median **20.86** (20.64-23.03). Peak RAM **4,315 MB**. CPU only. Raw logs: [`eval/results/iphone15pro_v36_v2/`](../eval/results/iphone15pro_v36_v2/).
+**Headline (v2, iPhone 15 Pro, unplugged, `v35d` env):** median **22.46 tok/s** decode (3 runs, 20.79-22.83) on a 66-token `p_math` prompt with 200 generated tokens; mixed prompts (127-token `v34_mix`, 200 generated tokens) median **20.86** (20.64-23.03). Peak RAM **4,315 MB**. CPU only. Raw logs: [`eval/results/iphone15pro_v36_v2/`](../eval/results/iphone15pro_v36_v2/).
 
 **Quality (v2, 80-item suite, Mac M4 Pro, CPU-only, not the phone):** BFCL 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route. No full-precision 3-pass reference has been measured for this model. The 22.46 tok/s figure and the BFCL scores are not the same machine and not the same route.
 
@@ -23,7 +23,9 @@ v2 retrains v1 with quantization-aware working-set distillation (`qat40pareto`, 
 
 Quality uses the same 80 item IDs and scorers as v1, effort `0.45`, uncapped thinking:
 
-| Model / arm | Route (cache / pin) | GSM8K-Hard | MATH-500 | Logic | GPQA | Reas (45) | BFCL | IFEval | Mean |
+**3-category mean** is the unweighted average of three category scores: reasoning (`Reas`, items correct / 45 across GSM8K-Hard 15 + MATH-500 10 + Logic 10 + GPQA 10), tool calling (BFCL, /20), and instruction following (IFEval, /15). It is not the unweighted mean of the six per-task percentages, and not items-correct / 80. Example: v2 CECAR-off is (51.1 + 65.0 + 53.3) / 3 = 56.47%, reported as 56.5%.
+
+| Model / arm | Route (cache / pin) | GSM8K-Hard | MATH-500 | Logic | GPQA | Reas (45) | BFCL | IFEval | 3-category mean |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | v1 [`opt95_e045`](../eval/results/quality_80item/opt95_e045.json) | OPT λ=0.95 (3000 / 32) | 11/15 | 3/10 | 2/10 | 2/10 | 18/45 (40.0%) | 15/20 | 7/15 | 53.9% |
 | v2 [`v2_c000_e045`](../eval/results/quality_80item/v2_c000_e045.json) | CECAR=0 (2950 / 40) | 12/15 | 4/10 | 5/10 | 2/10 | 23/45 (51.1%) | 13/20 | 8/15 | 56.5% |
@@ -54,6 +56,7 @@ The v2 GGUF was copied to an iPhone 15 Pro over USB and run with the already-ins
 
 - **Mix prompt (`v34_mix`, 3 topics, `v35d`):** median of run-means `20.86 tok/s` (range `20.64–23.03`, 3 runs, 200 tokens). Run-to-run spread is larger than on `p_math`.
 - **`-n 1000` on `p_math`:** the answer ended at EOG after `285` tokens, so this is **not** a 1,000-token measurement. Mean `19.26 tok/s` over those 285 tokens (`50 / 52 ms`).
+- 10-minute continuous generation has not been measured. The longest published v2 decode is 285 tokens (19.26 tok/s, about 15 s of decode). The longest published v1 decode is 400 tokens (18.36 tok/s, about 22 s, `v35f_mix`).
 - **`v35a` on v2 is slower than on v1:** `17.43–18.77 tok/s` (median of the three `v35a` runs `18.76`) versus `23.43` for v1 on the same config. `v35d` is the config to use with v2. GGUF headers of the v2 and v1 (`varloop-stage2-v1-run3-reap40-i8mm.gguf`) files show the same 704 tensors with identical types and shapes, so the difference is not layout. In the logs, v2 `v35a` has similar flash wait (`wait_ms` `170.0–232.1` vs `424.7` for v1 `v35a`) but higher per-token CPU time (`cpu_ms` mean `85–89` vs `67`).
 - **TTFT, stated plainly:** `warm_ttft` is a 40-token Turn-2 prefill plus first logit after the cache and state are already warm: `0.655–0.790 s` on the `v35d` runs. A cold prompt is much slower: the 66-token `p_math` prefill took `4.32–4.50 s` and the 127-token mix prefill took `5.41–6.15 s` on `v35d` runs. The model load itself is not counted in either.
 - **Speed at long context is not measured.** `-c 8192` is allocated, but all of these runs use prompts of 66–127 tokens and 200–285 generated tokens.
@@ -94,7 +97,7 @@ These 80-item rows are **v1**, measured on a Mac (not the phone). For v2 quality
 
 All benchmarks use deterministic public code-scored datasets ([`eval/suite_spec.json`](../eval/suite_spec.json); coding and obscure trivia excluded). Because the 80-item dev suite has small per-task counts (`15` GSM8K-Hard, `10` MATH-500, `10` Logic, `10` GPQA Diamond, `20` BFCL, `15` IFEval), exact fractions are reported alongside percentages and **per-example predictions (`*_replies.jsonl`) + aggregate JSONs are committed in [`eval/results/quality_80item/`](../eval/results/quality_80item/)**. *(No full-precision 3-pass `K=8` reference has been measured for this model; an earlier revision of this table listed one in error.)*
 
-| Routing Mode (`prepack=0` GGUF, `128/128` Experts) | Think Cap / Effort | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | 6-Task Mean (`N=80`) | Avg Think | Cache Hit (`3000 MB`) |
+| Routing Mode (`prepack=0` GGUF, `128/128` Experts) | Think Cap / Effort | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | 3-category mean | Avg Think | Cache Hit (`3000 MB`) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | *Ref: 1-pass `K=4` `stage2-v1 + run3` (`N=236`)* | *uncapped* | `83.3%` *(25/30)* | `60.0%` *(18/30)* | `20.0%` *(6/30)* | `16.7%` *(5/30)* | `85.5%` *(65/76)* | `52.5%` *(21/40)* | — | `~650` | `~85–90%` |
 | [`c000_sc320`](../eval/results/quality_80item/c000_sc320.json) ([`replies`](../eval/results/quality_80item/c000_sc320_replies.jsonl)) (`CECAR=0`) | `cap=320`, `e=0.2` | `60.0%` *(9/15)* | `30.0%` *(3/10)* | `10.0%` *(1/10)* | `10.0%` *(1/10)* | **`80.0%`** *(16/20)* | **`66.7%`** *(10/15)* | **`59.3%`** | `245` | `75.3%` |

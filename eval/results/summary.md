@@ -15,9 +15,9 @@ Coding (`HumanEval`, `SWEBench`) and obscure trivia (`SimpleQA`, `SuperGPQA`, `H
 
 ### 1a. Deterministic 80-Item Suite — v1 GGUF (`prepack=0`, `128/128` Experts)
 
-Subset: 15 `GSM8K-Hard`, 10 `MATH-500`, 10 `Logic`, 10 `GPQA Diamond`, 20 `BFCL`, 15 `IFEval` (`N=80`). Aggregate JSONs and all **480 raw per-example predictions (`*_replies.jsonl`)** are committed in [`quality_80item/`](quality_80item/). Cache hit is each run's `[mmid]` tail at `3000 MB` budget / `PIN=32`. `OPT` arms use `cecar_bonus=1.0` with the 24-layer sensitivity schedule; `c000` and `fmrd_v2` use `cecar_bonus=0`.
+Subset: 15 `GSM8K-Hard`, 10 `MATH-500`, 10 `Logic`, 10 `GPQA Diamond`, 20 `BFCL`, 15 `IFEval` (`N=80`). **3-category mean** is the unweighted average of three category scores: reasoning (`Reas`, items correct / 45 across GSM8K-Hard 15 + MATH-500 10 + Logic 10 + GPQA 10), tool calling (BFCL, /20), and instruction following (IFEval, /15). It is not the unweighted mean of the six per-task percentages, and not items-correct / 80. Example: v2 CECAR-off is (51.1 + 65.0 + 53.3) / 3 = 56.47%, reported as 56.5%. Aggregate JSONs and all **480 raw per-example predictions (`*_replies.jsonl`)** are committed in [`quality_80item/`](quality_80item/). Cache hit is each run's `[mmid]` tail at `3000 MB` budget / `PIN=32`. `OPT` arms use `cecar_bonus=1.0` with the 24-layer sensitivity schedule; `c000` and `fmrd_v2` use `cecar_bonus=0`.
 
-| Arm (JSON / Predictions) | Think Cap / Effort | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Reas | Mean | Avg Think (`all / reas`) | Cache Hit |
+| Arm (JSON / Predictions) | Think Cap / Effort | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Reas | 3-category mean | Avg Think (`all / reas`) | Cache Hit |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | [`c000_sc320`](quality_80item/c000_sc320.json) ([`replies`](quality_80item/c000_sc320_replies.jsonl)) (`CECAR=0`) | `cap=320`, `e=0.20` | `60.0%` (9/15) | `30.0%` (3/10) | `10.0%` (1/10) | `10.0%` (1/10) | **`80.0%`** (16/20) | **`66.7%`** (10/15) | `31.1%` | **`59.3%`** | `245 / 293` | `75.3%` |
 | [`opt95_e045`](quality_80item/opt95_e045.json) ([`replies`](quality_80item/opt95_e045_replies.jsonl)) (`OPT λ=0.95`) | uncapped, `e=0.45` | **`73.3%`** (11/15) | `30.0%` (3/10) | `20.0%` (2/10) | `20.0%` (2/10) | **`75.0%`** (15/20) | `46.7%` (7/15) | **`40.0%`** | **`53.9%`** | `761 / 857` | `90.6%` |
@@ -30,7 +30,7 @@ Subset: 15 `GSM8K-Hard`, 10 `MATH-500`, 10 `Logic`, 10 `GPQA Diamond`, 20 `BFCL`
 
 v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)). These quality rows were measured on a Mac (M4 Pro, CPU-only), on the v2 file, so do **not** compare them with the v1 iPhone speed rows in §2. **v2 iPhone speed is measured:** see [`iphone15pro_v36_v2/`](iphone15pro_v36_v2/) and [`docs/benchmarks.md`](../../docs/benchmarks.md) (median 22.46 tok/s on the v35d route). The full 236-item suite has not been run on v2.
 
-| Arm (JSON / Predictions) | Route (cache / pin) | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Reas | Mean | Avg Think (`all / reas`) |
+| Arm (JSON / Predictions) | Route (cache / pin) | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Reas | 3-category mean | Avg Think (`all / reas`) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | [`v2_c000_e045`](quality_80item/v2_c000_e045.json) ([`replies`](quality_80item/v2_c000_e045_replies.jsonl)) | `CECAR=0` (2950 / 40) | `80.0%` (12/15) | `40.0%` (4/10) | `50.0%` (5/10) | `20.0%` (2/10) | `65.0%` (13/20) | `53.3%` (8/15) | `51.1%` | `56.5%` | `633 / 785` |
 | [`v2_opt95_e045`](quality_80item/v2_opt95_e045.json) ([`replies`](quality_80item/v2_opt95_e045_replies.jsonl)) | `OPT λ=0.95` (2700 / 36) | `73.3%` (11/15) | `40.0%` (4/10) | `40.0%` (4/10) | `10.0%` (1/10) | `55.0%` (11/20) | `66.7%` (10/15) | `44.4%` | `55.4%` | 708 / 786 |
