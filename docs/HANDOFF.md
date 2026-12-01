@@ -39,6 +39,9 @@ what to do next.
 
 ## Things that cost time and are easy to repeat
 
+- The eval tool's `--effort` flag does not reach tool-call or instruction items (they use the "nothink" template at
+  effort 0.0). A claim that effort made no difference was published and withdrawn for this reason.
+- Keep the phone awake while a script waits for it to cool. A locked phone ends the app with exit code 0.
 - The eval tool keeps one model server for a whole run, so with cache-aware routing on, scores depend on item
   order. Compare models with routing off.
 - A model reload hides the long-context slowdown. Speed tests on short prompts overstate real chat speed.
