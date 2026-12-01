@@ -33,6 +33,10 @@ INTER = 1152
 N_EXP = 128
 N_HOT = 40
 N_LAYER = 24
+LOOP_START = 6
+LOOP_END = 18
+LOOP_GATE_RANK = 64
+LOOP_GATE_LORA_RANK = 16
 RANK = 32
 ERANK = 24
 UNPAD = 200058
@@ -45,6 +49,21 @@ FULL_LAYERS = {5, 11, 17, 23}
 PREFIX = "model.language_model"
 
 DENSE_STEMS = set(M.LORA_TARGETS.values())
+LOOP_GATE_TARGETS = {
+    "q_message_gate.down_proj": "loop_q_ctrl_down",
+    "q_message_gate.forget_gate_proj": "loop_q_ctrl_forget",
+    "q_message_gate.message_gate_proj": "loop_q_ctrl_gain",
+    "k_message_gate.down_proj": "loop_k_ctrl_down",
+    "k_message_gate.forget_gate_proj": "loop_k_ctrl_forget",
+    "k_message_gate.message_gate_proj": "loop_k_ctrl_gain",
+    "v_message_gate.down_proj": "loop_v_ctrl_down",
+    "v_message_gate.forget_gate_proj": "loop_v_ctrl_forget",
+    "v_message_gate.message_gate_proj": "loop_v_ctrl_gain",
+    "mlp_message_gate.down_proj": "loop_ffn_ctrl_down",
+    "mlp_message_gate.forget_gate_proj": "loop_ffn_ctrl_forget",
+    "mlp_message_gate.message_gate_proj": "loop_ffn_ctrl_gain",
+}
+LOOP_GATE_STEMS = set(LOOP_GATE_TARGETS.values())
 SMALL_ATTR = {
     "attention_input": "attn_res_query",
     "mlp_input": "ffn_res_query",
@@ -84,6 +103,51 @@ def dense_out_in(stem: str) -> tuple[int, int]:
     return table[stem]
 
 
+def is_loop_gate_lora_key(key: str) -> bool:
+    return "_message_gate." in key and (key.endswith(".lora_A") or key.endswith(".lora_B"))
+
+
+def is_loop_msg_query_key(key: str) -> bool:
+    return key == "message_input.student_delta" or key.endswith(".message_input.student_delta")
+
+
+def loop_gate_out_in(stem: str) -> tuple[int, int]:
+    if stem.endswith("_ctrl_down"):
+        return LOOP_GATE_RANK, 2 * H
+    if stem.endswith(("_ctrl_gain", "_ctrl_forget")):
+        return H, LOOP_GATE_RANK
+    raise ValueError(f"unknown loop-gate stem {stem}")
+
+
+def loop_gate_gguf_name(stem_key: str) -> str:
+    layer = re.search(r"layers\.(\d+)\.(.+)$", stem_key)
+    if layer is None or layer.group(2) not in LOOP_GATE_TARGETS:
+        raise ValueError(f"unmapped loop-gate LoRA {stem_key}")
+    return f"blk.{layer.group(1)}.{LOOP_GATE_TARGETS[layer.group(2)]}.weight"
+
+
+def resolve_loop_bounds(reader) -> tuple[int, int] | None:
+    arch_field = reader.fields.get("general.architecture")
+    arch = arch_field.contents() if arch_field is not None else "inkling2_loop"
+    start_key = M.gguf.Keys.Loop.START.format(arch=arch)
+    end_key = M.gguf.Keys.Loop.END.format(arch=arch)
+    if start_key in reader.fields and end_key in reader.fields:
+        start = int(reader.fields[start_key].contents())
+        end = int(reader.fields[end_key].contents())
+        if start < end:
+            return start, end
+    idxs = sorted(
+        int(m.group(1))
+        for t in reader.tensors
+        if (m := re.fullmatch(r"blk\.(\d+)\.loop_msg_query\.weight", t.name))
+    )
+    if idxs:
+        if idxs != list(range(idxs[0], idxs[-1] + 1)):
+            raise RuntimeError(f"non-contiguous loop_msg_query layers in base GGUF: {idxs}")
+        return idxs[0], idxs[-1] + 1
+    return None
+
+
 def small_gguf_name(key: str) -> str | None:
     if not key.endswith(".student_delta") or key.endswith(".student_weight_delta"):
         return None
@@ -109,11 +173,119 @@ def dense_gguf_name(stem_key: str) -> str:
     return f"blk.{layer.group(1)}.{M.LORA_TARGETS[layer.group(2)]}.weight"
 
 
+def extract_dense_deltas(blob: dict) -> dict[str, tuple[np.ndarray, np.ndarray, float]]:
+    meta = blob["meta"]
+    scale = float(meta["lora_alpha"]) / float(meta["lora_rank"])
+    pairs: dict[str, dict[str, np.ndarray]] = {}
+    for k, v in blob["trainable"].items():
+        if (not k.endswith((".lora_A", ".lora_B"))) or "gu_lora_" in k or "dn_lora_" in k or is_loop_gate_lora_key(k):
+            continue
+        kind = "A" if k.endswith(".lora_A") else "B"
+        stem = k.rsplit(".", 1)[0]
+        gname = dense_gguf_name(stem)
+        pairs.setdefault(gname, {})[kind] = v.detach().float().numpy()
+    out: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
+    for gname, pair in pairs.items():
+        if "A" not in pair or "B" not in pair:
+            raise ValueError(f"incomplete dense LoRA pair for {gname}")
+        out[gname] = (pair["A"], pair["B"], scale)
+    return out
+
+
+def extract_loop_gate_deltas(blob: dict) -> dict[str, tuple[np.ndarray, np.ndarray, float]]:
+    meta = blob.get("meta") or {}
+    pairs: dict[str, dict[str, np.ndarray]] = {}
+    for k, v in blob["trainable"].items():
+        if is_loop_gate_lora_key(k):
+            kind = "A" if k.endswith(".lora_A") else "B"
+            stem = k.rsplit(".", 1)[0]
+            gname = loop_gate_gguf_name(stem)
+            pairs.setdefault(gname, {})[kind] = v.detach().float().numpy()
+        elif "message_gate" in k:
+            raise ValueError(f"unmapped loop-gate key {k}")
+    if not pairs:
+        return {}
+    if "loop_gate_lora_rank" not in meta or "loop_gate_lora_alpha" not in meta:
+        raise ValueError("checkpoint has loop-gate LoRAs but meta is missing loop_gate_lora_rank / loop_gate_lora_alpha")
+    lg_rank = int(meta["loop_gate_lora_rank"])
+    lg_alpha = float(meta["loop_gate_lora_alpha"])
+    if lg_rank <= 0 or lg_alpha <= 0.0:
+        raise ValueError(f"invalid loop-gate LoRA meta rank={lg_rank} alpha={lg_alpha}")
+    scale = lg_alpha / float(lg_rank)
+    out: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
+    for gname, pair in pairs.items():
+        if "A" not in pair or "B" not in pair:
+            raise ValueError(f"incomplete loop-gate LoRA pair for {gname}")
+        out[gname] = (pair["A"], pair["B"], scale)
+    return out
+
+
+def extract_small_and_loop_msg_deltas(
+    blob: dict, loop_bounds: tuple[int, int] | None,
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    small: dict[str, np.ndarray] = {}
+    loop_msg: dict[str, np.ndarray] = {}
+    for key, value in blob["trainable"].items():
+        if not key.endswith(".student_delta") or key.endswith(".student_weight_delta"):
+            if "message_input" in key:
+                raise ValueError(f"unmapped message_input key {key}")
+            continue
+        arr = value.detach().float().numpy()
+        if is_loop_msg_query_key(key):
+            if loop_bounds is None:
+                raise RuntimeError(
+                    f"checkpoint has {key} (shape {tuple(arr.shape)}) but base GGUF has no loop_msg_query tensors or loop bounds"
+                )
+            loop_start, loop_end = loop_bounds
+            n_loop = loop_end - loop_start
+            if arr.ndim != 3 or arr.shape[0] != n_loop or arr.shape[1] != 4:
+                raise ValueError(
+                    f"{key}: expected shape ({n_loop}, 4, hidden_size) for loop core [{loop_start}, {loop_end}), got {tuple(arr.shape)}"
+                )
+            for idx in range(n_loop):
+                loop_msg[f"blk.{loop_start + idx}.loop_msg_query.weight"] = arr[idx]
+        else:
+            small[small_gguf_name(key)] = arr
+    return small, loop_msg
+
+
+def validate_loop_targets(
+    tmap: dict,
+    loop_gates: dict[str, tuple[np.ndarray, np.ndarray, float]],
+    loop_msg: dict[str, np.ndarray],
+    base_gguf: Path,
+    meta: dict | None = None,
+) -> None:
+    if (meta or {}).get("train_loop_gates") and not loop_gates and not loop_msg:
+        raise RuntimeError("checkpoint meta has train_loop_gates=True but no loop-gate or message_input.query weights were found")
+    missing_gates = sorted(name for name in loop_gates if name not in tmap)
+    if missing_gates:
+        raise RuntimeError(
+            f"checkpoint has {len(loop_gates)} loop-gate LoRA tensors but {len(missing_gates)} mapped GGUF tensors "
+            f"are missing from {base_gguf} (first={missing_gates[:4]})"
+        )
+    missing_msg = sorted(name for name in loop_msg if name not in tmap)
+    if missing_msg:
+        raise RuntimeError(
+            f"checkpoint has {len(loop_msg)} message_input.query slices but {len(missing_msg)} mapped GGUF tensors "
+            f"are missing from {base_gguf} (first={missing_msg[:4]})"
+        )
+    for name, (A, B, _scale) in loop_gates.items():
+        got = torch_shape(tmap[name])
+        want = (int(B.shape[0]), int(A.shape[1]))
+        if want != got:
+            raise ValueError(f"{name}: loop-gate LoRA weight {want} != GGUF torch shape {got}")
+    for name, delta in loop_msg.items():
+        got = torch_shape(tmap[name])
+        if tuple(delta.shape) != got or tmap[name].tensor_type.name != "F32":
+            raise ValueError(f"{name}: message_input delta {tuple(delta.shape)} vs GGUF {got} {tmap[name].tensor_type.name}")
+
+
 def _empty(shape: tuple[int, ...]) -> torch.Tensor:
     return torch.empty(shape, dtype=torch.float32)
 
 
-def synthesize_probe(path: Path, hot_plan: Path) -> None:
+def synthesize_probe(path: Path, hot_plan: Path, with_loop_gates: bool = False) -> None:
     """Full-scale keys and shapes from the architecture constants, not from a GGUF read."""
     plan = json.loads(hot_plan.read_text())
     hot = plan["hot_experts"]
@@ -129,6 +301,11 @@ def synthesize_probe(path: Path, hot_plan: Path) -> None:
             out, inn = dense_out_in(stem)
             trainable[f"{layer}.{suffix}.lora_A"] = _empty((RANK, inn))
             trainable[f"{layer}.{suffix}.lora_B"] = _empty((out, RANK))
+        if with_loop_gates and LOOP_START <= i < LOOP_END:
+            for suffix, stem in LOOP_GATE_TARGETS.items():
+                out, inn = loop_gate_out_in(stem)
+                trainable[f"{layer}.{suffix}.lora_A"] = _empty((LOOP_GATE_LORA_RANK, inn))
+                trainable[f"{layer}.{suffix}.lora_B"] = _empty((out, LOOP_GATE_LORA_RANK))
         trainable[f"{layer}.mlp.experts.gu_lora_A"] = _empty((N_HOT, ERANK, H))
         trainable[f"{layer}.mlp.experts.gu_lora_B"] = _empty((N_HOT, 2 * INTER, ERANK))
         trainable[f"{layer}.mlp.experts.dn_lora_A"] = _empty((N_HOT, ERANK, INTER))
@@ -144,44 +321,56 @@ def synthesize_probe(path: Path, hot_plan: Path) -> None:
         else:
             trainable[f"{layer}.input_layernorm.student_delta"] = _empty((H,))
         trainable[f"{layer}.post_attention_layernorm.student_delta"] = _empty((H,))
+    if with_loop_gates:
+        trainable[f"{PREFIX}.message_input.student_delta"] = _empty((LOOP_END - LOOP_START, 4, H))
     trainable[f"{PREFIX}.final_input.student_delta"] = _empty((H,))
     trainable[f"{PREFIX}.norm.student_delta"] = _empty((H,))
     trainable["lm_head.lora_A"] = _empty((RANK, H))
     trainable["lm_head.lora_B"] = _empty((UNPAD, RANK))
     bias = {f"blk.{i}.student_bias_delta": _empty((N_EXP,)) for i in range(N_LAYER)}
+    meta = {
+        "mode": "workingset_v2_qat",
+        "n_hot": N_HOT,
+        "lora_rank": RANK,
+        "lora_alpha": float(RANK),
+        "expert_lora_rank": ERANK,
+        "expert_lora_alpha": float(ERANK * 2),
+        "train_small_dense_deltas": True,
+        "lora_lm_head": True,
+        "gguf_experts_reordered": True,
+    }
+    if with_loop_gates:
+        meta["train_loop_gates"] = True
+        meta["loop_gate_lora_rank"] = LOOP_GATE_LORA_RANK
+        meta["loop_gate_lora_alpha"] = float(LOOP_GATE_LORA_RANK)
     blob = {
         "trainable": trainable,
         "bias_deltas": bias,
         "hot_experts": hot,
-        "meta": {
-            "mode": "workingset_v2_qat",
-            "n_hot": N_HOT,
-            "lora_rank": RANK,
-            "lora_alpha": float(RANK),
-            "expert_lora_rank": ERANK,
-            "expert_lora_alpha": float(ERANK * 2),
-            "train_small_dense_deltas": True,
-            "lora_lm_head": True,
-            "gguf_experts_reordered": True,
-        },
+        "meta": meta,
         "state": {"step": 0, "seqs": 0, "hours": 0.0},
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(blob, path)
-    n_small = sum(1 for k in trainable if k.endswith(".student_delta") and not k.endswith(".student_weight_delta"))
+    n_small = sum(1 for k in trainable if k.endswith(".student_delta") and not k.endswith(".student_weight_delta") and not is_loop_msg_query_key(k))
     n_router = sum(1 for k in trainable if k.endswith(".student_weight_delta"))
     n_expert = sum(1 for k in trainable if k.endswith(("gu_lora_A", "dn_lora_A")))
-    n_dense = sum(1 for k in trainable if k.endswith(".lora_A") and "lm_head" not in k and "experts" not in k)
+    n_lg = sum(1 for k in trainable if is_loop_gate_lora_key(k) and k.endswith(".lora_A"))
+    n_dense = sum(1 for k in trainable if k.endswith(".lora_A") and "lm_head" not in k and "experts" not in k and not is_loop_gate_lora_key(k))
     print(
         f"synthesized {path} ({path.stat().st_size / 1024**2:.1f} MiB) "
         f"dense_attn_pairs={n_dense} lm_head=1 expert_pairs={n_expert} routers={n_router} "
-        f"biases={len(bias)} small_dense={n_small} trainable_keys={len(trainable)}",
+        f"biases={len(bias)} small_dense={n_small} loop_gate_pairs={n_lg} "
+        f"loop_msg_query={1 if with_loop_gates else 0} trainable_keys={len(trainable)}",
         flush=True,
     )
 
 
 def _discover(reader) -> dict[str, set[str]]:
-    found = {"dense": set(), "expert": set(), "router": set(), "bias": set(), "small": set(), "lm_head": set()}
+    found = {
+        "dense": set(), "expert": set(), "router": set(), "bias": set(),
+        "small": set(), "lm_head": set(), "loop_gate": set(), "loop_msg_query": set(),
+    }
     for t in reader.tensors:
         name = t.name
         layer = re.match(r"^blk\.(\d+)\.([^.]+)\.(weight|bias)$", name)
@@ -189,6 +378,10 @@ def _discover(reader) -> dict[str, set[str]]:
             stem, kind = layer.group(2), layer.group(3)
             if kind == "weight" and stem in DENSE_STEMS:
                 found["dense"].add(name)
+            elif kind == "weight" and stem in LOOP_GATE_STEMS:
+                found["loop_gate"].add(name)
+            elif kind == "weight" and stem == "loop_msg_query":
+                found["loop_msg_query"].add(name)
             elif stem in ("ffn_gate_up_exps", "ffn_down_exps") and kind == "weight":
                 found["expert"].add(name)
             elif stem == "ffn_gate_inp" and kind == "weight":
@@ -234,8 +427,10 @@ def dry_run_map_check(ckpt_path: Path, base_gguf: Path, hot_plan: Path) -> None:
     reader = M.gguf.GGUFReader(str(base_gguf), "r")
     tmap = {t.name: t for t in reader.tensors}
     discovered = _discover(reader)
+    loop_bounds = resolve_loop_bounds(reader)
     pairs: dict[str, dict[str, torch.Tensor]] = {}
-    routers, small, experts = {}, {}, {}
+    loop_pairs: dict[str, dict[str, torch.Tensor]] = {}
+    routers, small, loop_msg, experts = {}, {}, {}, {}
     unknown = []
     for key, value in blob["trainable"].items():
         if key.endswith(".student_weight_delta"):
@@ -244,6 +439,15 @@ def dry_run_map_check(ckpt_path: Path, base_gguf: Path, hot_plan: Path) -> None:
                 unknown.append(key)
                 continue
             routers[f"blk.{m.group(1)}.ffn_gate_inp.weight"] = value
+        elif is_loop_msg_query_key(key):
+            if loop_bounds is None:
+                raise AssertionError(f"checkpoint has {key} but base GGUF has no loop_msg_query tensors")
+            loop_start, loop_end = loop_bounds
+            n_loop = loop_end - loop_start
+            if value.ndim != 3 or int(value.shape[0]) != n_loop or int(value.shape[1]) != 4:
+                raise AssertionError(f"{key}: shape {tuple(value.shape)} vs expected ({n_loop}, 4, H)")
+            for idx in range(n_loop):
+                loop_msg[f"blk.{loop_start + idx}.loop_msg_query.weight"] = value[idx]
         elif key.endswith(".student_delta"):
             small[small_gguf_name(key)] = value
         elif re.search(r"\.(gu|dn)_lora_[AB]$", key):
@@ -253,6 +457,10 @@ def dry_run_map_check(ckpt_path: Path, base_gguf: Path, hot_plan: Path) -> None:
                 continue
             stem = "ffn_gate_up_exps" if m.group(2) == "gu" else "ffn_down_exps"
             experts.setdefault(f"blk.{m.group(1)}.{stem}.weight", {})[m.group(3)] = value
+        elif is_loop_gate_lora_key(key):
+            kind = "A" if key.endswith(".lora_A") else "B"
+            stem = key[: -len(".lora_A")] if kind == "A" else key[: -len(".lora_B")]
+            loop_pairs.setdefault(loop_gate_gguf_name(stem), {})[kind] = value
         elif key.endswith(".lora_A") or key.endswith(".lora_B"):
             kind = "A" if key.endswith(".lora_A") else "B"
             stem = key[: -len(".lora_A")] if kind == "A" else key[: -len(".lora_B")]
@@ -282,6 +490,37 @@ def dry_run_map_check(ckpt_path: Path, base_gguf: Path, hot_plan: Path) -> None:
         )
     if set(pairs) & {"output.weight"} != discovered["lm_head"]:
         raise AssertionError(f"lm_head set {set(pairs) & {'output.weight'}} vs {discovered['lm_head']}")
+
+    has_loop_weights = bool(loop_pairs or loop_msg or meta.get("train_loop_gates"))
+    if has_loop_weights:
+        if not discovered["loop_gate"] or not discovered["loop_msg_query"]:
+            raise AssertionError(
+                f"checkpoint has loop-gate weights but base GGUF {base_gguf} has no loop tensors "
+                f"(loop_gate={len(discovered['loop_gate'])}, loop_msg_query={len(discovered['loop_msg_query'])})"
+            )
+        if set(loop_pairs) != discovered["loop_gate"]:
+            missing = sorted(discovered["loop_gate"] - set(loop_pairs))[:5]
+            extra = sorted(set(loop_pairs) - discovered["loop_gate"])[:5]
+            raise AssertionError(
+                f"loop_gate set mismatch missing={missing} extra={extra} "
+                f"ckpt={len(loop_pairs)} gguf={len(discovered['loop_gate'])}"
+            )
+        if set(loop_msg) != discovered["loop_msg_query"]:
+            raise AssertionError(f"loop_msg_query set ckpt={len(loop_msg)} gguf={len(discovered['loop_msg_query'])}")
+        lg_rank = int(meta.get("loop_gate_lora_rank", 0))
+        lg_alpha = float(meta.get("loop_gate_lora_alpha", 0.0))
+        if lg_rank <= 0 or lg_alpha <= 0.0:
+            raise AssertionError(f"loop-gate lora meta invalid: {lg_rank}/{lg_alpha}")
+        for name, pair in loop_pairs.items():
+            if "A" not in pair or "B" not in pair:
+                raise AssertionError(f"{name} missing A/B")
+            _check_pair(name, pair["A"], pair["B"], tmap[name], lg_rank, None)
+            if tmap[name].tensor_type.name != "F32":
+                raise AssertionError(f"{name} type {tmap[name].tensor_type.name} != F32")
+        for name, value in loop_msg.items():
+            got = torch_shape(tmap[name])
+            if tuple(value.shape) != got or tmap[name].tensor_type.name != "F32":
+                raise AssertionError(f"{name}: {tuple(value.shape)} vs {got} {tmap[name].tensor_type.name}")
 
     for name, pair in pairs.items():
         if "A" not in pair or "B" not in pair:
@@ -317,10 +556,13 @@ def dry_run_map_check(ckpt_path: Path, base_gguf: Path, hot_plan: Path) -> None:
         raise AssertionError("base GGUF was modified during the map check")
     counts = (
         f"dense_attn={len(dense_names)} lm_head=1 expert_pairs={len(experts)} "
-        f"routers={len(routers)} biases={len(biases)} small_dense={len(small)}"
+        f"routers={len(routers)} biases={len(biases)} small_dense={len(small)} "
+        f"loop_gates={len(loop_pairs)} loop_msg_query={len(loop_msg)}"
     )
     if (len(dense_names), len(experts), len(routers), len(biases)) != (176, 48, 24, 24) or len(small) != 105:
         raise AssertionError(f"unexpected counts {counts}")
+    if has_loop_weights and (len(loop_pairs), len(loop_msg)) != (144, 12):
+        raise AssertionError(f"unexpected loop counts {counts}")
     print(f"MAP CHECK PASSED {counts} base={base_gguf} bytes={after.st_size}", flush=True)
 
 
@@ -377,25 +619,33 @@ def merge_v2(ckpt_path: Path, base_gguf: Path, im_path: Path, out_gguf: Path, li
     hot_experts = blob["hot_experts"]
     n_layer = len(hot_experts)
     n_hot = len(hot_experts[0])
-    perms = M.build_layer_perms(hot_experts, n_expert=N_EXP)
-    dense = M.extract_dense_deltas(blob)
+    reader = M.gguf.GGUFReader(str(base_gguf), "r")
+    tensor_list = list(reader.tensors)
+    tmap = {t.name: t for t in tensor_list}
+    loop_bounds = resolve_loop_bounds(reader)
+    n_exp = int(torch_shape(tmap["blk.0.ffn_gate_up_exps.weight"])[0]) if "blk.0.ffn_gate_up_exps.weight" in tmap else N_EXP
+    perms = M.build_layer_perms(hot_experts, n_expert=n_exp)
+    dense = extract_dense_deltas(blob)
+    loop_gates = extract_loop_gate_deltas(blob)
     gu_d, dn_d, exp_scale, rtr_w, rtr_b = M.extract_ws_deltas(blob, n_layer)
-    small = {}
-    for key, value in blob["trainable"].items():
-        if key.endswith(".student_delta") and not key.endswith(".student_weight_delta"):
-            small[small_gguf_name(key)] = value.detach().float().numpy()
+    small, loop_msg = extract_small_and_loop_msg_deltas(blob, loop_bounds)
+    validate_loop_targets(tmap, loop_gates, loop_msg, base_gguf, meta=blob.get("meta"))
+    missing_dense = sorted(name for name in dense if name not in tmap)
+    if missing_dense:
+        raise RuntimeError(f"checkpoint dense LoRAs missing from {base_gguf}: {missing_dense[:4]}")
+    missing_small = sorted(name for name in small if name not in tmap)
+    if missing_small:
+        raise RuntimeError(f"checkpoint small-dense deltas missing from {base_gguf}: {missing_small[:4]}")
     print(
-        f"ckpt n_hot={n_hot} dense={len(dense)} gu={len(gu_d)} dn={len(dn_d)} "
-        f"rtr_w={len(rtr_w)} rtr_b={len(rtr_b)} small={len(small)} exp_scale={exp_scale}",
+        f"ckpt n_hot={n_hot} dense={len(dense)} loop_gates={len(loop_gates)} loop_msg={len(loop_msg)} "
+        f"gu={len(gu_d)} dn={len(dn_d)} rtr_w={len(rtr_w)} rtr_b={len(rtr_b)} small={len(small)} exp_scale={exp_scale}",
         flush=True,
     )
 
-    reader = M.gguf.GGUFReader(str(base_gguf), "r")
     arch = reader.fields["general.architecture"].contents()
     out_tmp = out_gguf.with_suffix(".gguf.tmp")
     writer = M.gguf.GGUFWriter(str(out_tmp), arch, endianess=reader.endianess)
     M.copy_kv(reader, writer)
-    tensor_list = list(reader.tensors)
     for t in tensor_list:
         raw = np.asarray(t.data)
         writer.add_tensor_info(t.name, raw.shape, raw.dtype, raw.nbytes, raw_dtype=t.tensor_type)
@@ -414,6 +664,9 @@ def merge_v2(ckpt_path: Path, base_gguf: Path, im_path: Path, out_gguf: Path, li
             quant._inited.add(qt_init)
     pool = ThreadPoolExecutor(max_workers=workers)
     merged_dense = 0
+    merged_loop_gates = 0
+    merged_loop_msg = 0
+    merged_small = 0
     try:
         for t in tensor_list:
             name = t.name
@@ -476,6 +729,31 @@ def merge_v2(ckpt_path: Path, base_gguf: Path, im_path: Path, out_gguf: Path, li
                 if f32.shape != raw_local.shape:
                     raise RuntimeError(f"{name}: {f32.shape} != {raw_local.shape}")
                 writer.write_tensor_data(f32)
+            elif name in loop_msg:
+                if t.tensor_type.name != "F32":
+                    raise RuntimeError(f"{name} base type {t.tensor_type.name} is not F32")
+                base = np.array(raw_local, dtype=np.float32, copy=True)
+                delta = loop_msg[name]
+                if base.shape != delta.shape:
+                    raise RuntimeError(f"{name}: base {base.shape} != delta {delta.shape}")
+                writer.write_tensor_data(np.ascontiguousarray(base + delta, dtype=np.float32))
+                merged_loop_msg += 1
+            elif name in loop_gates:
+                A, B, scale = loop_gates[name]
+                delta = (B @ A) * scale
+                if t.tensor_type.name == "F32":
+                    base = np.array(raw_local, dtype=np.float32, copy=True)
+                    f32 = _add_delta(base, delta)
+                    writer.write_tensor_data(np.ascontiguousarray(f32, dtype=np.float32))
+                else:
+                    f32 = _remote_f32(url, data_off, remote, name, pool=pool)
+                    f32 = _add_delta(f32, delta)
+                    im_v = im[name][0] if name in im else None
+                    qarr = quant.quantize_2d(f32, qtype, im_v)
+                    if qarr.nbytes != t.n_bytes:
+                        raise RuntimeError(f"{name}: {qarr.nbytes} != {t.n_bytes}")
+                    writer.write_tensor_data(qarr)
+                merged_loop_gates += 1
             elif name in small:
                 if t.tensor_type.name != "F32":
                     raise RuntimeError(f"{name} base type {t.tensor_type.name} is not F32")
@@ -484,6 +762,7 @@ def merge_v2(ckpt_path: Path, base_gguf: Path, im_path: Path, out_gguf: Path, li
                 if base.shape != delta.shape:
                     raise RuntimeError(f"{name}: base {base.shape} != delta {delta.shape}")
                 writer.write_tensor_data(np.ascontiguousarray(base + delta, dtype=np.float32))
+                merged_small += 1
             elif name in dense:
                 A, B, scale = dense[name]
                 f32 = _remote_f32(url, data_off, remote, name, pool=pool)
@@ -503,6 +782,12 @@ def merge_v2(ckpt_path: Path, base_gguf: Path, im_path: Path, out_gguf: Path, li
     writer.close()
     if merged_dense != len(dense):
         raise RuntimeError(f"merged {merged_dense} dense tensors, expected {len(dense)}")
+    if merged_loop_gates != len(loop_gates):
+        raise RuntimeError(f"merged {merged_loop_gates} loop-gate tensors, expected {len(loop_gates)}")
+    if merged_loop_msg != len(loop_msg):
+        raise RuntimeError(f"merged {merged_loop_msg} loop_msg_query tensors, expected {len(loop_msg)}")
+    if merged_small != len(small):
+        raise RuntimeError(f"merged {merged_small} small-dense tensors, expected {len(small)}")
     os.replace(out_tmp, out_gguf)
     print(f"DONE -> {out_gguf} in {time.time() - t_start:.1f}s", flush=True)
 
@@ -517,10 +802,11 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--hot-plan", type=Path, default=DEFAULT_HOT)
     ap.add_argument("--synthesize-probe", type=Path, default=None)
+    ap.add_argument("--with-loop-gates", action="store_true")
     ap.add_argument("--dry-run-map-check", type=Path, default=None)
     args = ap.parse_args()
     if args.synthesize_probe:
-        synthesize_probe(args.synthesize_probe, args.hot_plan)
+        synthesize_probe(args.synthesize_probe, args.hot_plan, with_loop_gates=args.with_loop_gates)
     if args.dry_run_map_check:
         dry_run_map_check(args.dry_run_map_check, args.base_gguf, args.hot_plan)
         return

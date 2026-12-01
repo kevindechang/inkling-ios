@@ -1,0 +1,33 @@
+==== SESSION v46_p1_part1 ====
+[turn] i=1/14 prompt_tokens=79 prefill_s=4.88 decode_tokens=121 mean_ms=59 (16.93 tok/s) ctx_used=200 footprint=3623 MB
+[turn] i=2/14 prompt_tokens=22 prefill_s=0.45 decode_tokens=153 mean_ms=55 (18.09 tok/s) ctx_used=375 footprint=3625 MB
+[turn] i=3/14 prompt_tokens=61 prefill_s=1.52 decode_tokens=220 mean_ms=62 (16.03 tok/s) ctx_used=656 footprint=3625 MB
+[turn] i=4/14 prompt_tokens=29 prefill_s=0.85 decode_tokens=134 mean_ms=62 (16.01 tok/s) ctx_used=819 footprint=3627 MB
+[turn] i=5/14 prompt_tokens=13 prefill_s=0.42 decode_tokens=122 mean_ms=65 (15.41 tok/s) ctx_used=954 footprint=3631 MB
+[turn] i=6/14 prompt_tokens=42 prefill_s=0.98 decode_tokens=155 mean_ms=70 (14.33 tok/s) ctx_used=1151 footprint=3633 MB
+[turn] i=7/14 prompt_tokens=29 prefill_s=0.80 decode_tokens=136 mean_ms=73 (13.65 tok/s) ctx_used=1316 footprint=3632 MB
+[turn] i=8/14 prompt_tokens=57 prefill_s=1.58 decode_tokens=220 mean_ms=77 (13.05 tok/s) ctx_used=1593 footprint=3638 MB
+[turn] i=9/14 prompt_tokens=22 prefill_s=0.85 decode_tokens=158 mean_ms=81 (12.40 tok/s) ctx_used=1773 footprint=3644 MB
+[turn] i=10/14 prompt_tokens=22 prefill_s=0.85 decode_tokens=85 mean_ms=80 (12.50 tok/s) ctx_used=1880 footprint=3646 MB
+[turn] i=11/14 prompt_tokens=33 prefill_s=1.03 decode_tokens=135 mean_ms=83 (12.06 tok/s) ctx_used=2048 footprint=3646 MB
+[turn] i=12/14 prompt_tokens=25 prefill_s=0.89 decode_tokens=162 mean_ms=81 (12.39 tok/s) ctx_used=2235 footprint=3649 MB
+[turn] i=13/14 prompt_tokens=26 prefill_s=0.91 decode_tokens=109 mean_ms=84 (11.92 tok/s) ctx_used=2370 footprint=3659 MB
+[turn] i=14/14 prompt_tokens=15 prefill_s=0.59 decode_tokens=198 mean_ms=85 (11.79 tok/s) ctx_used=2583 footprint=3661 MB
+system.thermal: nominal system.thermal.end: serious 
+  [gap] 20s (reload stands in for a pause)
+==== SESSION v46_p1_part2 ====
+[turn] i=1/14 prompt_tokens=79 prefill_s=5.05 decode_tokens=214 mean_ms=259 (3.86 tok/s) ctx_used=293 footprint=3626 MB
+[turn] i=2/14 prompt_tokens=22 prefill_s=0.54 decode_tokens=110 mean_ms=56 (17.96 tok/s) ctx_used=425 footprint=3627 MB
+[turn] i=3/14 prompt_tokens=61 prefill_s=1.53 decode_tokens=220 mean_ms=62 (16.11 tok/s) ctx_used=706 footprint=3626 MB
+[turn] i=4/14 prompt_tokens=29 prefill_s=0.86 decode_tokens=144 mean_ms=64 (15.57 tok/s) ctx_used=879 footprint=3630 MB
+[turn] i=5/14 prompt_tokens=13 prefill_s=0.36 decode_tokens=115 mean_ms=65 (15.42 tok/s) ctx_used=1007 footprint=3629 MB
+[turn] i=6/14 prompt_tokens=42 prefill_s=1.02 decode_tokens=159 mean_ms=70 (14.22 tok/s) ctx_used=1208 footprint=3632 MB
+[turn] i=7/14 prompt_tokens=29 prefill_s=0.78 decode_tokens=114 mean_ms=76 (13.21 tok/s) ctx_used=1351 footprint=3633 MB
+[turn] i=8/14 prompt_tokens=57 prefill_s=1.74 decode_tokens=220 mean_ms=75 (13.40 tok/s) ctx_used=1628 footprint=3639 MB
+[turn] i=9/14 prompt_tokens=22 prefill_s=0.91 decode_tokens=113 mean_ms=79 (12.59 tok/s) ctx_used=1763 footprint=3643 MB
+[turn] i=10/14 prompt_tokens=22 prefill_s=0.86 decode_tokens=81 mean_ms=81 (12.32 tok/s) ctx_used=1866 footprint=3643 MB
+[turn] i=11/14 prompt_tokens=33 prefill_s=1.04 decode_tokens=177 mean_ms=84 (11.87 tok/s) ctx_used=2076 footprint=3644 MB
+[turn] i=12/14 prompt_tokens=25 prefill_s=0.90 decode_tokens=179 mean_ms=102 (9.84 tok/s) ctx_used=2280 footprint=3645 MB
+[turn] i=13/14 prompt_tokens=26 prefill_s=2.69 decode_tokens=94 mean_ms=125 (8.02 tok/s) ctx_used=2400 footprint=3646 MB
+[turn] i=14/14 prompt_tokens=15 prefill_s=0.62 decode_tokens=174 mean_ms=89 (11.29 tok/s) ctx_used=2589 footprint=3649 MB
+system.thermal: fair system.thermal.end: serious 

@@ -1,0 +1,17 @@
+{
+  "gsm8k": 86.7,
+  "math5": 43.3,
+  "logic": 16.7,
+  "gpqa": 30.0,
+  "bfcl": 60.5,
+  "ifeval": 47.5,
+  "reas": 44.2,
+  "mean": 50.7,
+  "avg_think_all": 579.0,
+  "avg_think_reas": 770.0,
+  "n": 236,
+  "mmid_tail": "[mmid] overlap=1 lru=1 coalesce=0 repack=1 prerepacked=0 pin_n=36 budget_mb=2700 hits=33363789 misses=2051746 read_mb=2808200.8 read_calls=2051746 wait_ms=886567.8 prefetch_issued=1220541 prefetch_used=1220541 prefetch_wasted=0 bypass_reads=0 repacked=2051746 repack_ms=173918.4 cecar_bonus=1.0000 cecar_calls=6054888 cecar_swaps=0",
+  "elapsed_s": 3572.2,
+  "effort": 0.45,
+  "cecar": 1.0
+}

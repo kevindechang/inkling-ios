@@ -1,0 +1,28 @@
+==== RUN v41_v2_c2700 cache=2700 pin=36 bonus=1.0 n=200 prompt=models/p_math.txt ====
+=== v41_v2_c2700 thermal=['system.thermal: nominal', 'system.thermal.end: nominal']
+  tok1+ n=199 med=48.0 mean=51.0 (19.62 t/s) miss=11.45 hit=0.943 foot_max=3744 foot_last=3617 z0_n=3 z0_med=34.0
+  [peak] 3744 MB
+==== RUN v41_nc_c2700 cache=2700 pin=36 bonus=1.0 n=200 prompt=models/p_math.txt ====
+=== v41_nc_c2700 thermal=['system.thermal: nominal', 'system.thermal.end: fair']
+  tok1+ n=199 med=54.0 mean=57.1 (17.52 t/s) miss=14.85 hit=0.927 foot_max=3617 foot_last=3617 z0_n=7 z0_med=35.0
+  [peak] 3792 MB
+==== RUN v41_v2_c3000 cache=3000 pin=40 bonus=1.0 n=200 prompt=models/p_math.txt ====
+=== v41_v2_c3000 thermal=['system.thermal: nominal', 'system.thermal.end: nominal']
+  tok1+ n=199 med=51.0 mean=58.2 (17.19 t/s) miss=7.60 hit=0.961 foot_max=3921 foot_last=3921 z0_n=13 z0_med=38.0
+  [peak] 3921 MB
+==== RUN v41_nc_c3000 cache=3000 pin=40 bonus=1.0 n=200 prompt=models/p_math.txt ====
+=== v41_nc_c3000 thermal=['system.thermal: nominal', 'system.thermal.end: fair']
+  tok1+ n=199 med=59.0 mean=68.3 (14.65 t/s) miss=10.69 hit=0.946 foot_max=4097 foot_last=3921 z0_n=13 z0_med=39.0
+  [peak] 4097 MB
+==== RUN v41_v2_c2700_mix cache=2700 pin=36 bonus=1.0 n=200 prompt=models/v34_mix.txt ====
+=== v41_v2_c2700_mix thermal=['system.thermal: fair', 'system.thermal.end: nominal']
+  tok1+ n=199 med=49.0 mean=52.0 (19.24 t/s) miss=10.89 hit=0.946 foot_max=3687 foot_last=3648 z0_n=6 z0_med=34.5
+  [peak] 3749 MB
+==== RUN v41_nc_c2700_mix cache=2700 pin=36 bonus=1.0 n=200 prompt=models/v34_mix.txt ====
+=== v41_nc_c2700_mix thermal=['system.thermal: nominal', 'system.thermal.end: fair']
+  tok1+ n=199 med=59.0 mean=61.4 (16.29 t/s) miss=17.01 hit=0.917 foot_max=3617 foot_last=3617 z0_n=2 z0_med=34.5
+  [peak] 3798 MB
+==== RUN v41_nc_c3000_mix cache=3000 pin=40 bonus=1.0 n=200 prompt=models/v34_mix.txt ====
+=== v41_nc_c3000_mix thermal=['system.thermal: nominal', 'system.thermal.end: nominal']
+  tok1+ n=199 med=55.0 mean=63.1 (15.86 t/s) miss=14.16 hit=0.930 foot_max=3921 foot_last=3921 z0_n=9 z0_med=35.0
+  [peak] 3921 MB

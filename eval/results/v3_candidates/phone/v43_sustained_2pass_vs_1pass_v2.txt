@@ -1,0 +1,32 @@
+==== RUN v43_p2_a cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p2_a thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=599 med=79.0 mean=118.5 (8.44 t/s) miss=16.37 hit=0.946 foot_max=3886 foot_last=3795 z0_n=3 z0_med=51.0
+  [peak] 3919 MB
+==== RUN v43_p2_b cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p2_b thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=599 med=84.0 mean=86.0 (11.62 t/s) miss=16.37 hit=0.946 foot_max=3886 foot_last=3799 z0_n=3 z0_med=58.0
+  [peak] 3920 MB
+==== RUN v43_p2_c cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p2_c thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=599 med=90.0 mean=91.1 (10.97 t/s) miss=16.37 hit=0.946 foot_max=3886 foot_last=3798 z0_n=3 z0_med=70.0
+  [peak] 3920 MB
+==== RUN v43_p2_d cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p2_d thermal=['system.thermal: fair', 'system.thermal.end: serious']
+  tok1+ n=599 med=91.0 mean=92.6 (10.80 t/s) miss=16.37 hit=0.946 foot_max=3886 foot_last=3795 z0_n=3 z0_med=71.0
+  [peak] 3919 MB
+==== RUN v43_p1_a cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p1_a thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=599 med=53.0 mean=54.9 (18.22 t/s) miss=13.54 hit=0.933 foot_max=3709 foot_last=3641 z0_n=5 z0_med=33.0
+  [peak] 3744 MB
+==== RUN v43_p1_b cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p1_b thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=599 med=54.0 mean=55.6 (17.97 t/s) miss=13.54 hit=0.933 foot_max=3744 foot_last=3617 z0_n=5 z0_med=36.0
+  [peak] 3744 MB
+==== RUN v43_p1_c cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p1_c thermal=['system.thermal: fair', 'system.thermal.end: serious']
+  tok1+ n=599 med=60.0 mean=64.5 (15.49 t/s) miss=13.54 hit=0.933 foot_max=3617 foot_last=3617 z0_n=5 z0_med=38.0
+  [peak] 3743 MB
+==== RUN v43_p1_d cache=2700 pin=36 bonus=1.0 n=600 prompt=models/long1t.txt ====
+=== v43_p1_d thermal=['system.thermal: serious', 'system.thermal.end: serious']
+  tok1+ n=599 med=63.0 mean=65.4 (15.28 t/s) miss=13.54 hit=0.933 foot_max=3709 foot_last=3616 z0_n=5 z0_med=45.0
+  [peak] 3743 MB

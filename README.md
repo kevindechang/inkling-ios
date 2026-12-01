@@ -12,6 +12,8 @@ A 26.4B-parameter MoE (128 experts/layer, 24 blocks), a 1-pass top-4 distill of 
 
 **Quality** (v2, 80-item suite, Mac M4 Pro, CPU-only, not the phone): tool calling (BFCL) is 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route. No full-precision 3-pass reference has been measured for this model. Fine at short factual and code questions, weak at creative writing. A speed demo, not a full assistant yet. The 22.46 tok/s figure is the v35d route on the iPhone. The BFCL scores are the 80-item suite on a Mac, on two other routes. There is no published 80-item score for the exact v35d config.
 
+> **v3 work in progress (2026-12-01):** candidate files, results and open problems are in [docs/V3.md](docs/V3.md); the work handoff is in [docs/HANDOFF.md](docs/HANDOFF.md). v2 remains the recommended file.
+
 ## Weights
 
 Both GGUFs live at [`kevinexus/Inkling-2-FlashPin-26B-GGUF`](https://huggingface.co/kevinexus/Inkling-2-FlashPin-26B-GGUF) (Apache 2.0). Each file is `10,080,548,288` bytes (9.39 GiB) and keeps all 128/128 experts.

@@ -1,0 +1,17 @@
+{
+  "gsm8k": null,
+  "math5": null,
+  "logic": null,
+  "gpqa": null,
+  "bfcl": 80.3,
+  "ifeval": 57.5,
+  "reas": null,
+  "mean": 68.9,
+  "avg_think_all": 436.0,
+  "avg_think_reas": 0.0,
+  "n": 116,
+  "mmid_tail": "",
+  "elapsed_s": 5301.5,
+  "effort": 0.45,
+  "cecar": 0.0
+}

@@ -1,0 +1,29 @@
+SYSTEM: You are a helpful, natural conversational partner running on this phone. Think briefly when needed. Keep answers concise unless asked for more.
+---
+Hey, I just got back from a long day. Can you suggest a simple dinner I can make in 20 minutes with eggs, rice and spinach?
+---
+Nice. I'm trying to eat less salt though. What would you change?
+---
+While that cooks: I have 3 meetings tomorrow at 9:30, 11:00 and 14:15, each 45 minutes. I need 90 minutes of uninterrupted writing time between 9 and 17. When can I fit it?
+---
+Can you draft a two-sentence message to my manager asking to move the 11:00 meeting to Thursday?
+---
+Make it warmer and less formal.
+---
+Different topic. My friend seemed quiet at lunch after I joked about her new job. I'm not sure if I upset her. What do you think I should do?
+---
+If I do message her, what's a short way to open that doesn't make it a big deal?
+---
+A train leaves at 14:05 and arrives at 16:50 with a 25 minute stop in the middle. A second train leaves 40 minutes later and takes 15% less time overall. Which arrives first, and by how many minutes?
+---
+Explain in plain words why the sky looks red at sunset. Three sentences.
+---
+Write a four-line poem about cooking dinner while tired, no rhyme needed.
+---
+Earlier I mentioned what I'm cutting down on in my diet. What was it, and does the poem's dinner fit that?
+---
+Give me a packing list for a two-day work trip, grouped in three short categories.
+---
+I keep putting off my writing task. Give me one concrete trick to start in the next five minutes.
+---
+Summarise this whole conversation in five bullet points.

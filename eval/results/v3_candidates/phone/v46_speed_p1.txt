@@ -1,0 +1,8 @@
+==== RUN v46_p1_c2700 cache=2700 pin=36 bonus=1.0 n=200 prompt=models/p_math.txt ====
+=== v46_p1_c2700 thermal=['system.thermal: nominal', 'system.thermal.end: nominal']
+  tok1+ n=199 med=52.0 mean=54.8 (18.23 t/s) miss=14.22 hit=0.930 foot_max=3770 foot_last=3620 z0_n=2 z0_med=33.0
+  [peak] 3770 MB
+==== RUN v46_p1_c2700_mix cache=2700 pin=36 bonus=1.0 n=200 prompt=models/v34_mix.txt ====
+=== v46_p1_c2700_mix thermal=['system.thermal: nominal', 'system.thermal.end: nominal']
+  tok1+ n=199 med=56.0 mean=58.4 (17.12 t/s) miss=16.94 hit=0.917 foot_max=3668 foot_last=3617 z0_n=0 z0_med=0.0
+  [peak] 3764 MB

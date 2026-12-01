@@ -1,0 +1,20 @@
+==== RUN v42_on_c2700 cache=2700 pin=36 bonus=1.0 n=200 prompt=models/p_math.txt ====
+=== v42_on_c2700 thermal=['system.thermal: nominal', 'system.thermal.end: nominal']
+  tok1+ n=199 med=49.0 mean=53.5 (18.70 t/s) miss=11.45 hit=0.943 foot_max=3742 foot_last=3616 z0_n=3 z0_med=33.0
+  [peak] 3742 MB
+==== RUN v42_off_c2700 cache=2700 pin=36 bonus=0.0 n=200 prompt=models/p_math.txt ====
+=== v42_off_c2700 thermal=['system.thermal: nominal', 'system.thermal.end: fair']
+  tok1+ n=199 med=84.0 mean=85.5 (11.69 t/s) miss=38.05 hit=0.825 foot_max=3744 foot_last=3616 z0_n=0 z0_med=0.0
+  [peak] 3744 MB
+==== RUN v42_off_c2950 cache=2950 pin=40 bonus=0.0 n=200 prompt=models/p_math.txt ====
+=== v42_off_c2950 thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=199 med=69.0 mean=72.6 (13.78 t/s) miss=31.55 hit=0.852 foot_max=3877 foot_last=3877 z0_n=0 z0_med=0.0
+  [peak] 3997 MB
+==== RUN v42_off_c2700_mix cache=2700 pin=36 bonus=0.0 n=200 prompt=models/v34_mix.txt ====
+=== v42_off_c2700_mix thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=199 med=89.0 mean=91.7 (10.91 t/s) miss=47.11 hit=0.789 foot_max=3664 foot_last=3622 z0_n=0 z0_med=0.0
+  [peak] 3749 MB
+==== RUN v42_off_c2950_mix cache=2950 pin=40 bonus=0.0 n=200 prompt=models/v34_mix.txt ====
+=== v42_off_c2950_mix thermal=['system.thermal: fair', 'system.thermal.end: fair']
+  tok1+ n=199 med=104.0 mean=140.6 (7.11 t/s) miss=39.76 hit=0.817 foot_max=3876 foot_last=3870 z0_n=0 z0_med=0.0
+  [peak] 4002 MB
