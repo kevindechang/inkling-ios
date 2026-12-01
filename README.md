@@ -12,7 +12,7 @@ A 26.4B-parameter MoE (128 experts/layer, 24 blocks), a 1-pass top-4 distill of 
 
 **Quality** (v2, 80-item suite, Mac M4 Pro, CPU-only, not the phone): tool calling (BFCL) is 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route. No full-precision 3-pass reference has been measured for this model. Fine at short factual and code questions, weak at creative writing. A speed demo, not a full assistant yet. The 22.46 tok/s figure is the v35d route on the iPhone. The BFCL scores are the 80-item suite on a Mac, on two other routes. There is no published 80-item score for the exact v35d config.
 
-> **v3 work in progress (2026-12-01):** candidate files, results and open problems are in [docs/V3.md](docs/V3.md); the work handoff is in [docs/HANDOFF.md](docs/HANDOFF.md). v2 remains the recommended file.
+> **v3 work in progress (2026-12-01):** candidate files, a 236-item Mac run of v2, and open problems are in [docs/V3.md](docs/V3.md). Open work is listed in [docs/HANDOFF.md](docs/HANDOFF.md). v2 remains the recommended file. The later v2 phone-route numbers there (19.6 tok/s math, 19.2 mix, 3.74 GB peak) are a different config from the headline: cache 2,700 MB / 36 pinned experts / CECAR bonus 1.0, one cool-phone run, decode after the first token (`tok1+`), log [`v41_cache_size_v2_vs_nobias.txt`](eval/results/v3_candidates/phone/v41_cache_size_v2_vs_nobias.txt). The 22.46 tok/s median and 4,315 MB peak remain the published `v35d` figures (cache 2,950 MB / 40 pinned / CECAR 0.35, median of three unplugged runs, mean of 200 decode tokens).
 
 ## Weights
 
@@ -23,7 +23,7 @@ Both GGUFs live at [`kevinexus/Inkling-2-FlashPin-26B-GGUF`](https://huggingface
 
 ## Speed and quality
 
-iPhone 15 Pro speed for **v2** is measured (v36 logs linked above). Quality numbers in the table below were measured on a Mac (M4 Pro, CPU-only). The full 236-item suite has not been run on v2. `prepack=1` has not been run on v2.
+iPhone 15 Pro speed for **v2** is measured (v36 logs linked above). Quality numbers in the 80-item table below were measured on a Mac (M4 Pro, CPU-only). A 236-item Mac run of v2 is in [docs/V3.md](docs/V3.md) and [`eval/results/v3_candidates/mac/`](eval/results/v3_candidates/mac/): on the 2,700 MB / 36 pin phone route, reasoning 44.2% / 120, BFCL 60.5% / 76, IFEval 47.5% / 40 (run 1); with routing off, BFCL 78.9% and IFEval 65.0%. The table below is still the 80-item subset, so it can be compared with the earlier v1 rows. `prepack=1` has not been run on v2.
 
 | Model / arm | Route (cache / pin) | GSM8K-Hard | MATH-500 | Logic | GPQA | Reas (45) | BFCL | IFEval | 3-category mean |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -36,8 +36,8 @@ iPhone 15 Pro speed for **v2** is measured (v36 logs linked above). Quality numb
 ## Known limits
 
 - No full-precision 3-pass reference has been measured for this model.
-- Published quality is an 80-item suite, run on a Mac, not on the phone. MATH, Logic and GPQA are 10 items each.
-- The 22.46 tok/s median is the v35d route on the iPhone. The 13/20 and 11/20 BFCL scores are different routes on a Mac. There is no published 80-item score for the exact v35d config.
+- Published quality includes an 80-item suite and a later 236-item Mac run ([docs/V3.md](docs/V3.md)). Neither was run on the phone. In the 80-item table, MATH, Logic and GPQA are 10 items each.
+- The 22.46 tok/s median and 4,315 MB peak are the v35d route on the iPhone. The 19.6 tok/s / 3.74 GB figures in [docs/V3.md](docs/V3.md) are the 2,700 / 36 phone route (see the v3 note above). The 13/20 and 11/20 BFCL scores are 80-item Mac runs on two other routes. There is no published 80-item or 236-item score for the exact v35d config.
 - 10-minute continuous generation has not been measured. The longest published v2 decode is 285 tokens (19.26 tok/s, about 15 s of decode) in [`v36L`](eval/results/iphone15pro_v36_v2/v36L_v2_v35d_p_math_n1000_eos285.log); the longest published v1 decode is 400 tokens (18.36 tok/s, about 22 s) in the `v35f_mix` log.
 - Speed at a filled 8K context is not measured. Every published v2 phone run allocates `-c 8192` with Q8 KV (those runs fit; peak about 4.3 GB), but the prompts were 66-127 tokens. A run pointed at 1,000 tokens ended at EOG after 285, at 19.26 tok/s, so that is not a sustained 1k-token figure either.
 - This is not an App Store app. `ios/` is a CLI systems benchmark harness. Building and sideloading on a physical iPhone needs Xcode, a paid Apple Developer profile, the `com.apple.developer.kernel.increased-memory-limit` entitlement, and the patched llama.cpp in this repo (against `llama.cpp @ 8a97fa98` / `b12628`). Stock llama.cpp will not run this path.
@@ -105,11 +105,13 @@ The exact flags and the v1 `v35` commands (including `v35a` at 23.43 tok/s on th
 - [`quant/`](quant/) — KL sweeper (`kl_sweep.py`), DP allocator (`dp_allocate.py`), `i8mm` tensor upgrader (`repack_i8mm_gguf.py`), streaming BF16 mergers (`merge_run3_local.py`, `merge_wsd_local.py`), REAP tracer/pruner (`reap_trace.cpp`, `prune_gguf.py`), and quant recipes
 - [`train/`](train/) — Stage 2 (`distill.py`), Stage 3 hard-pruned (`distill_pruned.py`), Working-Set Concentration (`distill_workingset.py`), local Mac router (`train_mac_routers.py`), and EAGLE-v3 (`train_mac_eagle_v3.py`, `export_eagle_bin.py`) scripts + architecture notes (`FACTS.md`)
 - [`tools/`](tools/) — Reversible offline pre-repacker (`prerepack_exps.cpp`), per-layer CECAR optimizer (`optimize_cecar_layers.py`), EAGLE drafter (`eagle_draft.hpp`, `gen_mac_eagle.cpp`), router dump (`dump_fmrd_data.cpp`)
-- [`eval/`](eval/) — Public suite specification (`suite_spec.json`), scoreboards (`results/summary.md`), iPhone 15 Pro `v35` (v1) and `v36` (v2) telemetry, and raw 80-item quality JSONs (`results/quality_80item/`)
+- [`eval/`](eval/) — Public suite specification (`suite_spec.json`), scoreboards (`results/summary.md`), iPhone 15 Pro `v35` (v1) and `v36` (v2) telemetry, raw 80-item quality JSONs (`results/quality_80item/`), and v3 candidate results (`results/v3_candidates/`)
 - [`docs/benchmarks.md`](docs/benchmarks.md) — Full speed and quality tables, measurement notes, and the targets board
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System architecture and roofline analysis
 - [`docs/LOG.md`](docs/LOG.md) — Chronological engineering log
 - [`docs/V2.md`](docs/V2.md) — v2 QAT working-set distillation
+- [`docs/V3.md`](docs/V3.md) — v3 candidates, 236-item Mac scores, and later phone-route speed
+- [`docs/HANDOFF.md`](docs/HANDOFF.md) — v3 status and open work
 - v2 code: [`train/distill_v2_sota.py`](train/distill_v2_sota.py), [`train/sm/`](train/sm/), [`train/hot_plan_40.json`](train/hot_plan_40.json), [`quant/merge_v2_local.py`](quant/merge_v2_local.py); v2 artifacts: [`eval/results/v2_training/`](eval/results/v2_training/), [`eval/results/mac_v1_vs_v2/`](eval/results/mac_v1_vs_v2/)
 - [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES) — llama.cpp MIT license
 

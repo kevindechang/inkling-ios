@@ -1,7 +1,6 @@
-# Handoff: Inkling v3 work, 2026-12-01
+# v3 status and open work (2026-12-01)
 
-For whoever continues this work. Results and tables are in `docs/V3.md`; this page is the state of the work and
-what to do next.
+Public notes on the state of v3 work. Results and tables are in [`docs/V3.md`](V3.md). v2 remains the recommended release.
 
 ## State
 
@@ -11,9 +10,9 @@ what to do next.
 | v2 with the cold bias removed | Built, tested on Mac and phone, on Hugging Face under `candidates/` |
 | Phase 1 (step 360) | Trained, built, tested on Mac and phone, on Hugging Face under `candidates/` |
 | Phase 2 (step 200) | Trained. Checkpoint exists. The phone file is not built yet (the build machine ran out of disk and memory). No task scores, no phone numbers |
-| Launch model for v3 | Not chosen. The owner chooses |
+| Launch model for v3 | Not chosen yet |
 
-## What to do next, in order
+## Open work, in order
 
 1. Build the Phase 2 file: `quant/merge_v2_local.py --with-loop-gates`, base = the v1 GGUF. It needs about 10 GB
    of disk for the output and about 8 GiB of free memory for 40 minutes.
@@ -37,7 +36,7 @@ what to do next.
 8. Test re-allocating bits between tensors at the same file size (more for the looped layers, routers and
    attention). Not started.
 
-## Things that cost time and are easy to repeat
+## Measurement notes
 
 - The eval tool keeps one model server for a whole run, so with cache-aware routing on, scores depend on item
   order. Compare models with routing off.
@@ -51,8 +50,8 @@ what to do next.
 
 ## Reviews
 
-Trainer and merge changes were read by the author of this handoff and by two outside model reviewers. One real
-defect was found and fixed (the hidden-state loss had changed for runs that set no Phase 2 flags; it is now behind
+Trainer and merge changes were reviewed by the author and by two outside model reviewers. One real defect was
+found and fixed (the hidden-state loss had changed for runs that set no Phase 2 flags; it is now behind
 `--layer-mse-skip-loop-1p`). One reviewer warning is still open: the merge tool adds small-tensor deltas onto the
 base file, which is correct only if the base is the same v1 file the trainer started from. That was the case for
 every build described here.

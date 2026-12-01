@@ -28,7 +28,7 @@ Subset: 15 `GSM8K-Hard`, 10 `MATH-500`, 10 `Logic`, 10 `GPQA Diamond`, 20 `BFCL`
 
 ### 1a-v2. v2 GGUF (`9b6b87fd...bc351`) — Same 80 Items, Effort `0.45`
 
-v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)). These quality rows were measured on a Mac (M4 Pro, CPU-only), on the v2 file, so do **not** compare them with the v1 iPhone speed rows in §2. **v2 iPhone speed is measured:** see [`iphone15pro_v36_v2/`](iphone15pro_v36_v2/) and [`docs/benchmarks.md`](../../docs/benchmarks.md) (median 22.46 tok/s on the v35d route). The full 236-item suite has not been run on v2.
+v2 is the QAT working-set distillation of v1 ([`docs/V2.md`](../../docs/V2.md)). These quality rows were measured on a Mac (M4 Pro, CPU-only), on the v2 file, so do **not** compare them with the v1 iPhone speed rows in §2. **v2 iPhone speed is measured:** see [`iphone15pro_v36_v2/`](iphone15pro_v36_v2/) and [`docs/benchmarks.md`](../../docs/benchmarks.md) (median 22.46 tok/s on the v35d route). A 236-item Mac run of v2 is in [`v3_candidates/mac/`](v3_candidates/mac/) and [docs/V3.md](../../docs/V3.md).
 
 | Arm (JSON / Predictions) | Route (cache / pin) | `GSM8K-Hard` | `MATH-500` | `Logic` | `GPQA` | `BFCL` | `IFEval` | Reas | 3-category mean | Avg Think (`all / reas`) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

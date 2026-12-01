@@ -17,7 +17,7 @@ Dense tables, route configs, KV / vocab / thermal notes, and raw-log links. The 
 > 6. **v1 vs v2:** The v1 iPhone speed table later on this page was measured on v1 (`6d856056...`). **v2 iPhone speed is measured:** see [v2 on iPhone 15 Pro](#v2-on-iphone-15-pro-v36-prepack0) and [`eval/results/iphone15pro_v36_v2/`](../eval/results/iphone15pro_v36_v2/). v2 quality numbers (the 80-item suite) were measured on a Mac (M4 Pro, CPU-only), not on the phone.
 
 
-## v2 Quality Update (iPhone speed measured, 236-item run pending)
+## v2 Quality Update
 
 v2 retrains v1 with quantization-aware working-set distillation (`qat40pareto`, 220 steps, `$12.51`). The layout, size, Hot-40 order and runtime are identical to v1, and all `128/128` experts are intact. Full details, training curves and limitations are in [`V2.md`](V2.md).
 
@@ -31,7 +31,7 @@ Quality uses the same 80 item IDs and scorers as v1, effort `0.45`, uncapped thi
 | v2 [`v2_c000_e045`](../eval/results/quality_80item/v2_c000_e045.json) | CECAR=0 (2950 / 40) | 12/15 | 4/10 | 5/10 | 2/10 | 23/45 (51.1%) | 13/20 | 8/15 | 56.5% |
 | v2 [`v2_opt95_e045`](../eval/results/quality_80item/v2_opt95_e045.json) | OPT λ=0.95 (2700 / 36, `v35a` route) | 11/15 | 4/10 | 4/10 | 1/10 | 20/45 (44.4%) | 11/20 | 10/15 | 55.4% |
 
-- **Small samples:** each of MATH-500, Logic and GPQA has only 10 items. The full 236-item run on v2 is still pending.
+- **Small samples:** each of MATH-500, Logic and GPQA has only 10 items in this 80-item table. A 236-item Mac run of v2 is in [docs/V3.md](V3.md) (phone route: reasoning 44.2% / 120, BFCL 60.5% / 76, IFEval 47.5% / 40 run 1; routing off: BFCL 78.9%, IFEval 65.0%). Raw files: [`eval/results/v3_candidates/mac/`](../eval/results/v3_candidates/mac/).
 - **Runtime speed (Mac, identical settings):** With OPT λ=0.95, v2 reads 11.3 / 11.9 expert slices per token on `p_math` / `v34_mix`, vs 10.8 / 13.1 for v1 ([logs](../eval/results/mac_v1_vs_v2/)). v2 therefore needs the same cache-aware routing as v1. Its trained router bias did **not** reduce runtime misses on its own.
 - **Training finding:** Pushing the router below about 30% cold traffic raised tool/instruction KL about 3× (`0.17 → 0.49`). A bounded bias (62% → 37% cold) improved every distillation metric ([`V2.md` §2](V2.md#2-finding-the-working-set-pareto-cliff)).
 
@@ -64,6 +64,10 @@ The v2 GGUF was copied to an iPhone 15 Pro over USB and run with the already-ins
 
 ---
 
+
+A later v2 phone-route run (cache 2,700 MB / 36 pinned / CECAR bonus 1.0, cool phone, `tok1+` after the first token) is in [docs/V3.md](V3.md) section 3.3: 19.6 tok/s on `p_math`, 19.2 on the mix prompt, peak 3.74 GB. That is not a replacement of the 22.46 tok/s / 4,315 MB `v35d` figures in the table above. Log: [`v41_cache_size_v2_vs_nobias.txt`](../eval/results/v3_candidates/phone/v41_cache_size_v2_vs_nobias.txt).
+
+
 ## Flagship Results — v1 GGUF (`Inkling-2-FlashPin-26B`, `128/128` Experts, `8K Q8_0` KV)
 
 The speed table in this section is **v1** (`6d856056...`). For the published v2 iPhone median of 22.46 tok/s, use [v2 on iPhone 15 Pro](#v2-on-iphone-15-pro-v36-prepack0).
@@ -93,7 +97,7 @@ Flags on every row: `-m models/inkling2-26b-flashpin-1p-hot40-q2k-i8mm.gguf` (or
 
 ### 2. Quality on the Published Unpacked v1 GGUF (`N=80` Deterministic Subset + `N=236` Baseline)
 
-These 80-item rows are **v1**, measured on a Mac (not the phone). For v2 quality, use the table in [v2 Quality Update](#v2-quality-update-iphone-speed-measured-236-item-run-pending): BFCL 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route. No full-precision 3-pass reference has been measured for this model.
+These 80-item rows are **v1**, measured on a Mac (not the phone). For v2 quality, use the table in [v2 Quality Update](#v2-quality-update): BFCL 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route. No full-precision 3-pass reference has been measured for this model.
 
 All benchmarks use deterministic public code-scored datasets ([`eval/suite_spec.json`](../eval/suite_spec.json); coding and obscure trivia excluded). Because the 80-item dev suite has small per-task counts (`15` GSM8K-Hard, `10` MATH-500, `10` Logic, `10` GPQA Diamond, `20` BFCL, `15` IFEval), exact fractions are reported alongside percentages and **per-example predictions (`*_replies.jsonl`) + aggregate JSONs are committed in [`eval/results/quality_80item/`](../eval/results/quality_80item/)**. *(No full-precision 3-pass `K=8` reference has been measured for this model; an earlier revision of this table listed one in error.)*
 
@@ -117,7 +121,7 @@ All benchmarks use deterministic public code-scored datasets ([`eval/suite_spec.
 
 ## Targets & Measured Results
 
-The quality row below is the **v1** range (Mac, 80-item suite). For v2, use the 80-item table in [v2 Quality Update](#v2-quality-update-iphone-speed-measured-236-item-run-pending): BFCL 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route, measured on a Mac. No full-precision 3-pass reference has been measured for this model. The 22.46 tok/s figure is the v35d route on the iPhone. The BFCL scores are on two other routes. There is no published 80-item score for the exact v35d config.
+The quality row below is the **v1** range (Mac, 80-item suite). For v2, use the 80-item table in [v2 Quality Update](#v2-quality-update): BFCL 13/20 (65%) with CECAR off and 11/20 (55%) on the OPT route, measured on a Mac. No full-precision 3-pass reference has been measured for this model. The 22.46 tok/s figure is the v35d route on the iPhone. The BFCL scores are on two other routes. There is no published 80-item score for the exact v35d config.
 
 | Goal | Target | Verified Result (`Inkling-2-FlashPin-26B`, `128/128` Experts) | Status |
 |---|---|---|---|
